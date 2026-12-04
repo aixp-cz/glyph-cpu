@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Glyph CPU — akumulátor v písmu</title>
+  <style>
+    @font-face {
+      font-family: "Glyph CPU";
+      src: url("glyphcpu.ttf") format("truetype");
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+    }
+    :root {
+      color-scheme: light dark;
+      --ink: #e8eee8;
+      --muted: #9aa8a2;
+      --dim: #697771;
+      --line: #33423d;
+      --bg: #0a100f;
+      --lime: #c6fa61;
+      --amber: #ffbf5b;
+      --mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+      font-family: var(--mono);
+      background: var(--bg);
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background-image: linear-gradient(#ffffff05 1px, transparent 1px), linear-gradient(90deg, #ffffff05 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .shell { max-width: 930px; margin: auto; padding: 34px 26px 52px; }
+    header { display: flex; flex-wrap: wrap; gap: .65rem 1.25rem; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 15px; }
+    header a { color: var(--ink); font-size: 13px; }
+    header .type { margin-inline-start: auto; }
+    .brand { display: flex; align-items: center; letter-spacing: .08em; font-size: 11px; font-weight: 700; }
+    .type { color: var(--muted); font-size: 10px; letter-spacing: .08em; }
+    main { padding-top: 60px; }
+    h1 { font-size: clamp(36px, 7vw, 66px); letter-spacing: -.075em; line-height: .98; font-weight: 600; margin: 17px 0; }
+    h1 span { color: var(--lime); }
+    .intro { max-width: 560px; color: #b0bbb6; font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.65; margin: 0; }
+    .board { margin-top: 38px; border: 1px solid var(--line); background: #0d1513ef; }
+    .board-head { display: flex; justify-content: space-between; align-items: center; padding: 13px 17px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; letter-spacing: .11em; text-transform: uppercase; }
+    .board-head strong { color: var(--ink); font-weight: 500; }
+    .board-body { padding: 19px 21px 20px; }
+    .label { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 12px; }
+    .plain-toggle { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+    .toggle-label { cursor: pointer; color: var(--dim); border-bottom: 1px dotted var(--dim); text-transform: none; letter-spacing: 0; }
+    .toggle-label:hover, .plain-toggle:focus-visible + .toggle-label { color: var(--lime); }
+    .editable {
+      min-height: 88px;
+      padding: 19px 15px;
+      border: 1px solid #35443f;
+      background: #080e0d;
+      outline: none;
+      overflow-x: auto;
+      white-space: pre;
+      color: var(--lime);
+      font-family: "Glyph CPU", var(--mono);
+      font-size: clamp(26px, 3.2vw, 32px);
+      line-height: 1.65;
+      caret-color: var(--amber);
+      font-variant-ligatures: contextual common-ligatures;
+      font-feature-settings: "calt" 1;
+    }
+    .editable:focus { border-color: var(--lime); box-shadow: 0 0 0 1px #c6fa6133; }
+    .editable:empty::before { content: attr(data-placeholder); color: var(--dim); }
+    .board-body:has(#plain:checked) .editable { font-feature-settings: "calt" 0; }
+    #plain:checked + .toggle-label { color: var(--lime); }
+    .hint { margin: 10px 0 0; color: var(--dim); font-size: 10px; line-height: 1.6; }
+    .result { border-top: 1px solid var(--line); padding: 15px 21px; display: flex; align-items: center; gap: 15px; }
+    .result-tag { color: var(--amber); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+    .result-line { height: 1px; background: var(--line); flex: 1; }
+    .result-value { color: var(--ink); font-size: 13px; letter-spacing: .1em; white-space: nowrap; }
+    .result-value span { color: var(--lime); }
+    .details { display: grid; grid-template-columns: 1.2fr .8fr; gap: 36px; margin-top: 34px; }
+    h2 { font-size: 10px; color: var(--muted); letter-spacing: .15em; text-transform: uppercase; font-weight: 400; margin: 0 0 13px; }
+    .ops { display: flex; flex-wrap: wrap; gap: 7px; }
+    .op { border: 1px solid var(--line); padding: 8px 9px; font-size: 10px; color: var(--muted); line-height: 1.45; }
+    .op code { color: var(--lime); font: inherit; margin-right: 6px; }
+    .download p { margin: 0; color: var(--muted); font-family: system-ui, sans-serif; font-size: 12px; line-height: 1.6; }
+    .download a { display: inline-flex; margin-top: 13px; border: 1px solid var(--lime); padding: 10px 12px; text-decoration: none; color: var(--lime); font-size: 10px; letter-spacing: .06em; }
+    .download a:hover { background: var(--lime); color: var(--bg); }
+    @media (prefers-color-scheme: light) {
+      :root { --ink: #19252c; --muted: #415653; --dim: #455951; --line: #9db0aa; --bg: #edf2ef; --lime: #315713; --amber: #70450a; }
+      .intro { color: #415653; }
+      .board { background: #fafcfb; }
+      .editable { background: #fff; border-color: var(--line); }
+    }
+    @media (max-width: 620px) {
+      .shell { padding: 21px 16px 36px; }
+      main { padding-top: 43px; }
+      .result { flex-wrap: wrap; }
+      .result-tag { flex: 1 1 100%; white-space: normal; }
+      .result-line { display: none; }
+      .details { grid-template-columns: 1fr; gap: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <a href="https://aixp.cz">Domů</a>
+      <a href="index.html">Článek o experimentu</a>
+      <span class="type">Codex (GPT-6) / <time datetime="2026-12-04">4. 12. 2026</time></span>
+    </header>
+    <main>
+      <h1>Akumulátor<br><span>uvnitř písma.</span></h1>
+      <p class="intro">Glyph CPU počítá pomocí tvarovacích pravidel OpenType GSUB. Upravte program a sledujte jeho stopu přímo ve znacích.</p>
+
+      <section class="board" aria-label="Editor programu Glyph CPU">
+        <div class="board-head"><strong>Program / stopa</strong></div>
+        <div class="board-body">
+          <div class="label"><span>ASCII · jedna instrukce za druhou</span><input id="plain" class="plain-toggle" type="checkbox"><label class="toggle-label" for="plain">zobrazit bez tvarování</label></div>
+          <div class="editable" contenteditable="plaintext-only" role="textbox" aria-label="Program a stopa Glyph CPU" aria-multiline="false" spellcheck="false" autocapitalize="off" data-placeholder="Zadejte program…">=F +1 ? +7 ^3</div>
+          <p class="hint">Jeden řádek, velká hex písmena, jedna ASCII mezera. Značka za instrukcí ukazuje ACC; [0?] čeká při nule, [0-] značí přeskočený krok.</p>
+        </div>
+        <div class="result"><span class="result-tag">Očekávaná stopa úvodního příkladu</span><span class="result-line"></span><span class="result-value">F&nbsp; 0&nbsp; 0&nbsp; 0&nbsp; <span>3</span></span></div>
+      </section>
+
+      <section class="details" aria-label="Instrukce a stažení fontu">
+        <div>
+          <h2>Instrukce</h2>
+          <div class="ops">
+            <span class="op"><code>=X</code>načti hex hodnotu</span>
+            <span class="op"><code>+X</code>přičti modulo 16</span>
+            <span class="op"><code>^X</code>XOR</span>
+            <span class="op"><code>?</code>při ACC = 0 přeskoč přesně další instrukci</span>
+          </div>
+        </div>
+        <div class="download">
+          <h2>Font</h2>
+          <p>Pravidla výpočtu jsou součástí souboru písma.</p>
+          <a href="glyphcpu.ttf" download>↓&nbsp; STÁHNOUT GLYPHCPU.TTF</a>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script data-goatcounter="https://aixp.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
